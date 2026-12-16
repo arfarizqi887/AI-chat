@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>AI Chat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1a">
+<style>
+:root{--bg:#0b0f1a;--side:#10162a;--card:#151c33;--line:#243056;--acc:#4f8cff;--txt:#e9eefc;--dim:#8a97ba}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button{cursor:pointer;font:inherit}
+input,select,textarea{font:inherit;color:var(--txt);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:600}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+.btn:disabled{opacity:.5}
+.view{display:none}.view.on{display:block}#app.on{display:flex}
+#app{height:100dvh}
+.side{width:270px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:12px;gap:8px}
+.list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.item{display:flex;align-items:center;gap:6px;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+.item:hover,.item.on{background:var(--card)}
+.item span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item button{background:none;border:0;color:var(--dim)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.top select{width:auto}
+.burger{display:none}
+.msgs{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:min(720px,92%);padding:10px 14px;border-radius:14px;word-break:break-word;line-height:1.55}
+.msg.user{align-self:flex-end;background:var(--acc);white-space:pre-wrap}
+.msg.model{align-self:flex-start;background:var(--card);border:1px solid var(--line)}
+.empty{margin:auto;text-align:center;color:var(--dim)}
+.bar{display:flex;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.bar textarea{resize:none;height:46px}
+.badge{font-size:11px;color:var(--dim)}
+.auth{max-width:380px;margin:0 auto;padding:40px 18px;display:flex;flex-direction:column;gap:10px}
+.tabs{display:flex;gap:6px}.tabs button{flex:1}
+.err{color:#ff8a80;font-size:13px}.ok{color:#81c784;font-size:13px}
+.warn{background:#3b2a05;border:1px solid #7a5a12;color:#ffd78a;padding:10px;border-radius:10px;font-size:13px;margin:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+td input,td select{padding:6px}
+.adm{padding:16px;max-width:900px;margin:0 auto}
+.adm .scroll{overflow-x:auto}
+.md>*:first-child{margin-top:0}.md>*:last-child{margin-bottom:0}
+.md p{margin:.6em 0}.md ul,.md ol{padding-left:1.3em;margin:.6em 0}
+.md h1,.md h2,.md h3{margin:.9em 0 .4em;line-height:1.3}
+.md h1{font-size:1.3em}.md h2{font-size:1.15em}.md h3{font-size:1.05em}
+.md a{color:var(--acc)}
+.md blockquote{margin:.6em 0;padding-left:12px;border-left:3px solid var(--line);color:var(--dim)}
+.md code{background:#0b1226;border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:.9em}
+.md pre{margin:0;overflow-x:auto;padding:12px}
+.md pre code{background:none;border:0;padding:0;white-space:pre}
+.code{margin:.7em 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0b1226}
+.codebar{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:#121a33;color:var(--dim);font-size:12px}
+.codebar button{background:none;border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:3px 10px;font-size:12px}
+.tbl{overflow-x:auto;margin:.7em 0}
+@media(max-width:760px){
+  .side{position:fixed;inset:0 auto 0 0;z-index:10;transform:translateX(-100%);transition:transform .2s}
+  .side.open{transform:none}
+  .burger{display:block}
+}
+</style>
+</head>
+<body>
+<div id="cfgwarn" class="warn" style="display:none">Isi <b>SUPABASE_URL</b> dan <b>SUPABASE_ANON_KEY</b> di bagian CONFIG pada index.html.</div>
+
+<!-- LOGIN -->
+<section id="auth" class="view">
+  <div class="auth">
+    <h2 style="margin:0">Masuk ke AI Chat</h2>
+    <button class="btn" id="gBtn">Lanjut dengan Google</button>
+    <div class="tabs">
+      <button class="btn" id="tEmail">Email</button>
+      <button class="btn ghost" id="tWa">WhatsApp</button>
+    </div>
+    <div id="pEmail" style="display:flex;flex-direction:column;gap:10px">
+      <input id="email" type="email" placeholder="Email">
+      <input id="pass" type="password" placeholder="Password (min. 6 karakter)">
+      <button class="btn" id="emailGo">Masuk</button>
+      <button class="btn ghost" id="forgot">Lupa password?</button>
+      <button class="btn ghost" id="modeBtn">Belum punya akun? Daftar</button>
+    </div>
+    <div id="pWa" style="display:none;flex-direction:column;gap:10px">
+      <input id="phone" placeholder="Nomor WhatsApp, contoh +6281234567890">
+      <button class="btn" id="otpSend">Kirim kode OTP</button>
+      <div id="otpBox" style="display:none;flex-direction:column;gap:10px">
+        <input id="otp" placeholder="Kode OTP">
+        <button class="btn" id="otpGo">Verifikasi dan masuk</button>
+      </div>
+    </div>
+    <div id="aErr" class="err"></div><div id="aOk" class="ok"></div>
+  </div>
+</section>
+
+<!-- RESET PASSWORD -->
+<section id="reset" class="view">
+  <div class="auth">
+    <h2 style="margin:0">Buat password baru</h2>
+    <input id="np1" type="password" placeholder="Password baru (min. 6 karakter)">
+    <input id="np2" type="password" placeholder="Ulangi password baru">
+    <button class="btn" id="npGo">Simpan password</button>
+    <div id="rErr" class="err"></div><div id="rOk" class="ok"></div>
+  </div>
+</section>
+
+<!-- APP -->
+<section id="app" class="view">
+  <aside class="side" id="side">
+    <button class="btn" id="newChat">+ Chat baru</button>
+    <div class="list" id="chatList"></div>
+    <button class="btn ghost" id="adminBtn" style="display:none">Panel Admin</button>
+    <button class="btn ghost" id="logout">Keluar</button>
+    <div class="badge" id="roleBadge"></div>
+  </aside>
+  <div class="main">
+    <div class="top">
+      <button class="btn ghost burger" id="burger">☰</button>
+      <select id="model"></select>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <div class="bar">
+      <textarea id="input" placeholder="Ketik pesan..."></textarea>
+      <button class="btn" id="send">Kirim</button>
+    </div>
+  </div>
+</section>
+
+<!-- ADMIN -->
+<section id="admin" class="view">
+  <div class="adm">
+    <button class="btn ghost" id="admBack">← Kembali</button>
+    <h2>Panel Admin</h2>
+    <div class="badge" id="admInfo" style="margin-bottom:10px"></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Akun</th><th>Role</th><th>Limit/hari</th><th>Hari ini</th><th></th></tr></thead>
+      <tbody id="admBody"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script>
+/* ================= CONFIG: isi dua nilai ini ================= */
+const CFG = {
+  SUPABASE_URL: 'https://YOUR-PROJECT.supabase.co',
+  SUPABASE_ANON_KEY: 'YOUR_ANON_KEY',          // anon key memang publik, aman (dilindungi RLS)
+  FUNCTION_NAME: 'chat',
+  MODELS: ['gemini-2.5-flash', 'gemini-2.5-pro'] // samakan dengan GEMINI_MODELS di Edge Function
+};
+/* API key Gemini TIDAK ada di sini. Key itu hanya di Supabase Edge Function. */
+/* ============================================================ */
+
+const $ = id => document.getElementById(id);
+if (CFG.SUPABASE_URL.includes('YOUR-PROJECT')) $('cfgwarn').style.display = 'block';
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const HOME = location.origin + location.pathname;
+
+DOMPurify.addHook('afterSanitizeAttributes', n => {
+  if (n.tagName === 'A') { n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener noreferrer'); }
+});
+
+function show(v) {
+  document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v));
+}
+
+/* ---------- Markdown ---------- */
+function decorate(root) {
+  root.querySelectorAll('pre').forEach(pre => {
+    if (pre.parentElement.classList.contains('code')) return;
+    const code = pre.querySelector('code');
+    const lang = (/language-([\w-]+)/.exec((code && code.className) || '') || [])[1] || 'kode';
+    const w = document.createElement('div'); w.className = 'code';
+    const bar = document.createElement('div'); bar.className = 'codebar';
+    const s = document.createElement('span'); s.textContent = lang;
+    const b = document.createElement('button'); b.textContent = 'Salin';
+    b.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText((code || pre).textContent.replace(/\n$/, ''));
+        b.textContent = 'Tersalin ✓'; setTimeout(() => b.textContent = 'Salin', 1500);
+      } catch (e) {}
+    };
+    bar.append(s, b); pre.replaceWith(w); w.append(bar, pre);
+  });
+  root.querySelectorAll('table').forEach(t => {
+    if (t.parentElement.classList.contains('tbl')) return;
+    const w = document.createElement('div'); w.className = 'tbl'; t.replaceWith(w); w.append(t);
+  });
+}
+function setMsg(el, role, text) {
+  if (role === 'user') { el.textContent = text; return; }
+  if (!text) { el.textContent = '...'; return; }
+  el.innerHTML = '<div class="md">' + DOMPurify.sanitize(marked.parse(text, { gfm: true, breaks: true })) + '</div>';
+  decorate(el);
+}
+
+/* ---------- Login ---------- */
+let mode = 'masuk';
+const aMsg = (e, o) => { $('aErr').textContent = e || ''; $('aOk').textContent = o || ''; };
+
+$('gBtn').onclick = async () => {
+  aMsg();
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: HOME } });
+  if (error) aMsg(error.message);
+};
+function tab(t) {
+  $('pEmail').style.display = t === 'email' ? 'flex' : 'none';
+  $('pWa').style.display = t === 'wa' ? 'flex' : 'none';
+  $('tEmail').className = 'btn' + (t === 'email' ? '' : ' ghost');
+  $('tWa').className = 'btn' + (t === 'wa' ? '' : ' ghost');
+  aMsg();
+}
+$('tEmail').onclick = () => tab('email');
+$('tWa').onclick = () => tab('wa');
+$('modeBtn').onclick = () => {
+  mode = mode === 'masuk' ? 'daftar' : 'masuk';
+  $('emailGo').textContent = mode === 'masuk' ? 'Masuk' : 'Daftar';
+  $('modeBtn').textContent = mode === 'masuk' ? 'Belum punya akun? Daftar' : 'Sudah punya akun? Masuk';
+  $('forgot').style.display = mode === 'masuk' ? '' : 'none';
+  aMsg();
+};
+$('emailGo').onclick = async () => {
+  aMsg();
+  const email = $('email').value.trim(), password = $('pass').value;
+  if (mode === 'daftar') {
+    const { error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: HOME } });
+    error ? aMsg(error.message) : aMsg('', 'Cek email kamu untuk verifikasi, lalu masuk.');
+  } else {
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) aMsg(error.message);
+  }
+};
+$('forgot').onclick = async () => {
+  aMsg();
+  const email = $('email').value.trim();
+  if (!email) return aMsg('Isi email dulu, lalu klik Lupa password.');
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: HOME });
+  error ? aMsg(error.message) : aMsg('', 'Link reset password sudah dikirim ke email kamu.');
+};
+$('otpSend').onclick = async () => {
+  aMsg();
+  const { error } = await sb.auth.signInWithOtp({ phone: $('phone').value.trim(), options: { channel: 'whatsapp' } });
+  if (error) return aMsg(error.message);
+  $('otpBox').style.display = 'flex'; aMsg('', 'Kode OTP dikirim lewat WhatsApp.');
+};
+$('otpGo').onclick = async () => {
+  aMsg();
+  const { error } = await sb.auth.verifyOtp({ phone: $('phone').value.trim(), token: $('otp').value.trim(), type: 'sms' });
+  if (error) aMsg(error.message);
+};
+
+/* ---------- Reset password ---------- */
+$('npGo').onclick = async () => {
+  $('rErr').textContent = ''; $('rOk').textContent = '';
+  const a = $('np1').value, b = $('np2').value;
+  if (a.length < 6) return $('rErr').textContent = 'Password minimal 6 karakter.';
+  if (a !== b) return $('rErr').textContent = 'Konfirmasi password tidak sama.';
+  const { error } = await sb.auth.updateUser({ password: a });
+  if (error) return $('rErr').textContent = error.message;
+  $('rOk').textContent = 'Password diganti. Mengalihkan...';
+  setTimeout(() => { recovery = false; sb.auth.getSession().then(({ data }) => data.session ? boot(data.session, true) : show('auth')); }, 1200);
+};
+
+/* ---------- Session ---------- */
+let recovery = false, booted = null, role = 'user', chats = [], active = null, busy = false;
+
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') { recovery = true; show('reset'); return; }
+  if (recovery) return;
+  setTimeout(() => {
+    if (session) boot(session); else { booted = null; show('auth'); }
+  }, 0);
+});
+
+async function boot(session, force) {
+  if (booted === session.user.id && !force) return;
+  booted = session.user.id;
+  const { data: p } = await sb.from('profiles').select('role').eq('id', session.user.id).single();
+  role = p ? p.role : 'user';
+  $('adminBtn').style.display = role === 'owner' ? '' : 'none';
+  $('roleBadge').textContent = role === 'owner' ? 'Owner • tanpa limit' : 'Akun biasa • ada limit harian';
+  await loadChats();
+  newChat();
+  show('app');
+}
+$('logout').onclick = async () => { await sb.auth.signOut(); };
+
+/* ---------- Chat ---------- */
+$('model').innerHTML = CFG.MODELS.map(m => `<option>${m}</option>`).join('');
+$('burger').onclick = () => $('side').classList.toggle('open');
+
+async function loadChats() {
+  const { data } = await sb.from('chats').select('id,title').order('created_at', { ascending: false });
+  chats = data || [];
+  const box = $('chatList'); box.innerHTML = '';
+  chats.forEach(c => {
+    const d = document.createElement('div'); d.className = 'item' + (c.id === active ? ' on' : '');
+    const s = document.createElement('span'); s.textContent = c.title;
+    const x = document.createElement('button'); x.textContent = '✕';
+    x.onclick = async e => {
+      e.stopPropagation();
+      if (!confirm('Hapus chat ini?')) return;
+      await sb.from('chats').delete().eq('id', c.id);
+      if (active === c.id) newChat();
+      loadChats();
+    };
+    d.onclick = () => openChat(c.id);
+    d.append(s, x); box.append(d);
+  });
+}
+function clearMsgs() {
+  $('msgs').innerHTML = '<div class="empty" id="empty">Halo! Tanyakan apa saja. 👋</div>';
+}
+function newChat() { active = null; clearMsgs(); $('side').classList.remove('open'); loadChats(); }
+async function openChat(id) {
+  active = id; $('side').classList.remove('open');
+  const { data } = await sb.from('messages').select('role,content').eq('chat_id', id).order('created_at', { ascending: true });
+  $('msgs').innerHTML = '';
+  (data || []).forEach(m => addMsg(m.role, m.content));
+  loadChats();
+}
+$('newChat').onclick = newChat;
+
+function addMsg(r, text) {
+  const e = $('empty'); if (e) e.remove();
+  const d = document.createElement('div'); d.className = 'msg ' + r;
+  setMsg(d, r, text); $('msgs').append(d);
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+  return d;
+}
+
+async function send() {
+  const text = $('input').value.trim();
+  if (!text || busy) return;
+  busy = true; $('send').disabled = true; $('input').value = '';
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { busy = false; $('send').disabled = false; return show('auth'); }
+
+  if (!active) {
+    const { data: c, error } = await sb.from('chats').insert({ user_id: session.user.id, title: 'Chat baru' }).select('id').single();
+    if (error || !c) { busy = false; $('send').disabled = false; return alert(error ? error.message : 'Gagal membuat chat.'); }
+    active = c.id;
+  }
+  addMsg('user', text);
+  const m = addMsg('model', '');
+  try {
+    const res = await fetch(`${CFG.SUPABASE_URL}/functions/v1/${CFG.FUNCTION_NAME}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token, apikey: CFG.SUPABASE_ANON_KEY },
+      body: JSON.stringify({ chatId: active, message: text, model: $('model').value })
+    });
+    if (!res.ok || !res.body) {
+      setMsg(m, 'model', '⚠ ' + (await res.text()));
+    } else {
+      const reader = res.body.getReader(), dec = new TextDecoder();
+      let acc = '', pending = false;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        acc += dec.decode(value, { stream: true });
+        if (!pending) {
+          pending = true;
+          requestAnimationFrame(() => { setMsg(m, 'model', acc); $('msgs').scrollTop = $('msgs').scrollHeight; pending = false; });
+        }
+      }
+      setMsg(m, 'model', acc);
+    }
+  } catch (e) {
+    setMsg(m, 'model', '⚠ Koneksi bermasalah, coba lagi.');
+  }
+  await loadChats();
+  busy = false; $('send').disabled = false;
+}
+$('send').onclick = send;
+$('input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+
+/* ---------- Admin ---------- */
+$('adminBtn').onclick = async () => { show('admin'); loadAdmin(); };
+$('admBack').onclick = () => show('app');
+
+async function loadAdmin() {
+  const { data } = await sb.from('profiles').select('id,email,phone,role,daily_limit').order('created_at', { ascending: false });
+  const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10); // tanggal WIB
+  const { data: us } = await sb.from('usage').select('user_id,count').eq('day', today);
+  const used = {}; (us || []).forEach(x => used[x.user_id] = x.count);
+  $('admInfo').textContent = (data || []).length + ' user';
+  const body = $('admBody'); body.innerHTML = '';
+  (data || []).forEach(p => {
+    const tr = document.createElement('tr');
+    const c1 = document.createElement('td'); c1.textContent = p.email || p.phone || p.id.slice(0, 8);
+    const c2 = document.createElement('td'); const sel = document.createElement('select');
+    ['user', 'owner'].forEach(r => { const o = document.createElement('option'); o.textContent = r; sel.append(o); });
+    sel.value = p.role; c2.append(sel);
+    const c3 = document.createElement('td'); const lim = document.createElement('input');
+    lim.type = 'number'; lim.min = 0; lim.value = p.daily_limit; c3.append(lim);
+    const c4 = document.createElement('td'); c4.textContent = used[p.id] || 0;
+    const c5 = document.createElement('td'); const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Simpan';
+    b.onclick = async () => {
+      const { error } = await sb.from('profiles').update({ role: sel.value, daily_limit: parseInt(lim.value) || 0 }).eq('id', p.id);
+      $('admInfo').textContent = error ? 'Gagal: ' + error.message : 'Tersimpan.';
+    };
+    c5.append(b); tr.append(c1, c2, c3, c4, c5); body.append(tr);
+  });
+}
+</script>
+</body>
+</html>
